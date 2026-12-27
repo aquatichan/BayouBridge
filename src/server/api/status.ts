@@ -1,6 +1,20 @@
 import { claudeConfigured } from "@/lib/runDemo";
+import { getKv, redisConfigured } from "@/lib/kv";
+import { caseKey, seal, unseal } from "@/lib/seal";
 
-// GET /api/status: whether this server can read photos and PDFs (it has a Claude API key).
-export function GET() {
-  return Response.json({ claude: claudeConfigured() });
+export async function GET() {
+  const claude = claudeConfigured();
+  try {
+    if (!redisConfigured()) return Response.json({ claude, storage: "memory" });
+    if (!caseKey()) return Response.json({ claude, storage: "key" });
+    const key = "bb:probe:" + crypto.randomUUID();
+    const backend = getKv();
+    await backend.set(key, seal(key), 30000);
+    const value = await backend.get(key);
+    await backend.del(key);
+    if (!value || unseal(value) !== key) throw Error();
+    return Response.json({ claude, storage: "redis" });
+  } catch {
+    return Response.json({ claude, storage: "unavailable" });
+  }
 }

@@ -7,7 +7,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const rec = await getCase((await params).id);
   if (!rec?.profile) return Response.json({ error: "This case has expired or was deleted." }, { status: 404 });
   const { name, address, language, sample, demo } = rec.profile;
-  return Response.json({ profile: { name, address, language, sample, demo }, documents: rec.documents, state: rec.state ?? null, followUps: sampleFollowUps(demo), papers: samplePapers(demo) });
+  return Response.json({ profile: { name, address, language, sample, demo }, documents: rec.documents, state: rec.state ? {...rec.state,events:[...rec.state.events,...rec.extraEvents]} : null, followUps: sampleFollowUps(demo), papers: samplePapers(demo) });
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {

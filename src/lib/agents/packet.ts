@@ -63,15 +63,17 @@ export function buildPacket(
   const fact = (type: string, label?: string) => state.extractions.flatMap((e) => e.facts).find((f) => f.type === type && (!label || f.label === label));
   const applicant = resolutions["conflict-name"] ?? fact("person", "Person named")?.value ?? state.householdName.replace(/ household$/i, "");
   const lossDate = resolutions["conflict-date-of-loss"] ?? fact("date_of_loss")?.value;
+  const disaster = [state.disaster, ...facts.flatMap((f) => [f.value, f.quote]), ...state.documents.map((d) => d.text)]
+    .map((text) => text.match(/\bDR-\d+-[A-Z]{2}\b/i)?.[0]).find(Boolean)?.toUpperCase();
   const letter = match.programId === "fema-appeal" ? femaLetter({
-    registration: fact("fema_registration")?.value, disaster: state.disaster.match(/DR-\d+-[A-Z]{2}/)?.[0],
+    registration: fact("fema_registration")?.value, disaster: disaster,
     applicant,
     address: state.address, letterDate: fact("deadline", "Letter date (appeal clock starts)")?.value,
     deadline: match.deadline?.date, encl: titles,
   }) : undefined;
   const form = letter ? occupancyDeclaration({
     applicant,
-    registration: fact("fema_registration")?.value, disaster: state.disaster.match(/DR-\d+-[A-Z]{2}/)?.[0],
+    registration: fact("fema_registration")?.value, disaster: disaster,
     address: state.address, lossDate,
     // The others in the home: not the applicant, and not a bare "Husband" placeholder name twice.
     members: (state.people ?? []).map((p) => p.name).filter((n) => !sameName(n, applicant) && n !== applicant),

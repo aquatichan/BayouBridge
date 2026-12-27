@@ -95,7 +95,10 @@ test("sample cases are private copies: approvals in one don't show up in another
   const sa = await runSessionCase(a);
   await runSessionCase(b);
   assert.equal(sa.matches.find((m) => m.programId === "fema-appeal")?.readiness, 0.5);
-  const r = await approve(new Request("http://test/api/approve", { method: "POST", body: JSON.stringify({ caseId: a, taskId: "task:insurance-claim" }) }));
+  const packet = (await storeGet(a))!.state!.packets.find(p=>p.programId==="insurance-claim");
+  const stale = await approve(new Request("http://test/api/approve", {method:"POST",body:JSON.stringify({caseId:a,taskId:"task:insurance-claim",reviewed:"stale"})}));
+  assert.equal(stale.status,409);
+  const r = await approve(new Request("http://test/api/approve", { method: "POST", body: JSON.stringify({ caseId: a, taskId: "task:insurance-claim", reviewed: JSON.stringify(packet) }) }));
   assert.equal((await r.json()).item.approvedBy, "You");
   assert(!(await storeGet(b))!.state!.plan.find((t) => t.id === "task:insurance-claim")?.approved);
 });

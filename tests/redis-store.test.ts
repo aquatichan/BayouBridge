@@ -141,3 +141,29 @@ test("two simultaneous approvals queue the packet once", async () => {
   assert.equal((await getCase(id))!.outbox.length, 1);
   assert.equal((await getCase(id))!.outbox[0].taskId, task.id);
 });
+
+test("a fresh server process reopens the encrypted case, file, approval and outbox", async () => {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const id = await createSampleCase("en", "nguyen");
+  const bytes = Buffer.from("fictional attachment");
+  await addDocuments(id, [{
+    doc: { id: "restart-file", kind: "other", title: "attachment.txt", filename: "attachment.txt", mime: "text/plain", receivedAt: "2026-11-18", text: "fictional attachment", language: "en", source: "upload" },
+    file: { mime: "text/plain", data: bytes },
+  }]);
+  const state = await runSessionCase(id, { addDocumentIds: ["doc-nguyen-bank-statement"] });
+  const task = state.plan.find((t) => t.status === "needs_approval")!;
+  assert((await approveTask(id, task.id)).ok);
+  const code = `
+    const { getCase, readFile } = require('./src/lib/store.ts');
+    (async () => {
+      const rec = await getCase(process.env.TEST_CASE_ID);
+      const file = await readFile(process.env.TEST_CASE_ID, 'restart-file', rec.files['restart-file']);
+      console.log(JSON.stringify({name: rec.profile.name, file: file.data.toString(), approvals: Object.keys(rec.approvals).length, outbox: rec.outbox.length, hasState: !!rec.state}));
+    })().catch(e => { console.error(e); process.exitCode = 1; });`;
+  const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", "-e", code], {
+    cwd: process.cwd(), env: { ...process.env, TEST_CASE_ID: id },
+  });
+  const reopened = JSON.parse(stdout);
+  assert.deepEqual(reopened, { name: "Nguyen household", file: "fictional attachment", approvals: 1, outbox: 1, hasState: true });
+});

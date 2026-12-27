@@ -78,6 +78,7 @@ class RestKv implements Kv {
       method: "POST",
       headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
       cache: "no-store",
     });
     const json = (await res.json().catch(() => null)) as { result?: unknown; error?: string } | { result?: unknown; error?: string }[] | null;
@@ -126,6 +127,7 @@ export function redisConfigured(): boolean {
 function redisEnv() {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  if (Boolean(url) !== Boolean(token)) throw Error("Incomplete Redis configuration");
   return url && token ? { url, token } : undefined;
 }
 

@@ -253,7 +253,14 @@ export interface TaskUpdate {
   via?: "claude" | "rules" | "reused";
 }
 
+export interface AuditEntry {
+  at: string;
+  action: "run" | "answer" | "approve";
+  ref: string;
+}
+
 export interface CaseState {
+  audit?: AuditEntry[];
   caseId: string;
   householdName: string;
   address: string;

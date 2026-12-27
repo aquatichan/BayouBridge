@@ -6,11 +6,11 @@ import { approveTask } from "@/lib/store";
 // 400. An approved packet goes to the sandbox outbox (persisted with the
 // case). Nothing is emailed, submitted or sent over the network.
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as { caseId?: unknown; taskId?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { caseId?: unknown; taskId?: unknown; reviewed?: unknown } | null;
   if (typeof body?.caseId !== "string" || typeof body?.taskId !== "string") {
     return Response.json({ error: "caseId and taskId are required" }, { status: 400 });
   }
-  const r = await approveTask(body.caseId, body.taskId);
+  const r = await approveTask(body.caseId, body.taskId, typeof body.reviewed === "string" ? body.reviewed : null);
   if (!r.ok) return Response.json({ error: r.error }, { status: r.status });
   return Response.json({ already: r.already, task: r.task, events: r.events, item: r.item });
 }

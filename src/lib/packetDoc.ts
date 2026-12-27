@@ -1,4 +1,5 @@
 import { tr } from "@/lib/es";
+import { missingPapers } from "@/lib/handoff";
 import type { ActivityEvent, CaseState, OutboxItem } from "@/lib/types";
 
 // A packet as a document you can read: Markdown to download, HTML to open or print
@@ -73,11 +74,18 @@ export const packetFileName = (item: OutboxItem) =>
 
 
 const P = {
-  en: { title: "Recovery package", ready: (n: number) => `${n}% of the documents the programs ask for are on file.`, steps: "Every step", done: "Done", approved: "Approved", waiting: "Waiting", todo: "To do",
+  en: { title: "Caseworker handoff", sample:"Fictional exercise · Practice outbox only", missing: "Missing papers", notice: "Possible matches only; the agency decides. Nothing has been submitted. Verify deadlines and details before acting.", none: "No missing papers identified.", ready: (n: number) => `${n}% of the documents the programs ask for are on file.`, steps: "Every step", done: "Done", approved: "Approved", waiting: "Waiting", todo: "To do",
     programs: "Programs", log: "What the helpers did", packets: "Approved packets", sticker: "Packed with care by the BayouBridge team." },
-  es: { title: "Paquete de recuperación", ready: (n: number) => `El ${n}% de los documentos que piden los programas está listo.`, steps: "Todos los pasos", done: "Listo", approved: "Aprobado", waiting: "En espera", todo: "Pendiente",
+  es: { title: "Paquete de recuperación para el trabajador social", sample:"Ejercicio ficticio · Bandeja de práctica", missing: "Documentos que faltan", notice: "Solo son posibles opciones; la agencia decide. No se ha enviado nada. Verifique las fechas y los detalles antes de actuar.", none: "No se identificaron documentos faltantes.", ready: (n: number) => `El ${n}% de los documentos que piden los programas está listo.`, steps: "Todos los pasos", done: "Listo", approved: "Aprobado", waiting: "En espera", todo: "Pendiente",
     programs: "Programas", log: "Lo que hicieron los ayudantes", packets: "Paquetes aprobados", sticker: "Empacado con cariño por el equipo de BayouBridge." },
 };
+
+function currentPackets(s: CaseState, outbox: OutboxItem[]) {
+  return outbox.filter(item => s.packets.some(packet =>
+    packet.status === "queued" && packet.id === item.packet.id &&
+    JSON.stringify({...item.packet,status:"queued"}) === JSON.stringify(packet)
+  ));
+}
 
 function packageParts(s: CaseState, outbox: OutboxItem[], events: ActivityEvent[], lang: Lang) {
   const t = P[lang];
@@ -94,10 +102,11 @@ function packageParts(s: CaseState, outbox: OutboxItem[], events: ActivityEvent[
 export function recoveryMarkdown(s: CaseState, outbox: OutboxItem[], events: ActivityEvent[], lang: Lang): string {
   const { t, title, steps, programs, log } = packageParts(s, outbox, events, lang);
   return [
-    `# ${t.title}: ${s.householdName}`, "", `${s.address}  `, `${t.ready(s.evidenceScore)}`, "",
+    `# ${t.title}: ${s.householdName}`, "", t.sample, s.disaster, s.today, "", `${s.address}  `, `${t.ready(s.evidenceScore)}`, "", t.notice, "",
+    `## ${t.missing}`, "", ...(missingPapers(s, lang).length ? missingPapers(s, lang).map((x) => `- [ ] ${x}`) : [t.none]), "",
     `## ${t.programs}`, "", ...programs.map((x) => `- ${x}`), "",
     `## ${t.steps}`, "", ...steps.map((x) => `- ${x}`), "",
-    `## ${t.packets}`, "", ...outbox.flatMap((o) => [packetMarkdown(o, lang, s.householdName, title).replace(/^# /, "### "), ""]),
+    `## ${t.packets}`, "", ...currentPackets(s, outbox).flatMap((o) => [packetMarkdown(o, lang, s.householdName, title).replace(/^# /, "### "), ""]),
     `## ${t.log}`, "", ...log.map((x, i) => `${i + 1}. ${x}`), "",
     `_${t.sticker}_`, "",
   ].join("\n");
@@ -105,14 +114,14 @@ export function recoveryMarkdown(s: CaseState, outbox: OutboxItem[], events: Act
 
 export function recoveryHtml(s: CaseState, outbox: OutboxItem[], events: ActivityEvent[], lang: Lang): string {
   const { t, title, steps, programs, log } = packageParts(s, outbox, events, lang);
-  const packetBodies = outbox.map((o) => packetHtml(o, lang, s.householdName, title).replace(/^[\s\S]*<body>|<\/body>[\s\S]*$/g, "").replace(/<h1>/g, '<h2 class="pk">').replace(/<\/h1>/g, "</h2>"));
+  const packetBodies = currentPackets(s, outbox).map((o) => packetHtml(o, lang, s.householdName, title).replace(/^[\s\S]*<body>|<\/body>[\s\S]*$/g, "").replace(/<h1>/g, '<h2 class="pk">').replace(/<\/h1>/g, "</h2>"));
   const li = (xs: string[]) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t.title)}</title>
 <style>body{font:15px/1.6 Georgia,serif;color:#1b1b1b;background:#fff;max-width:760px;margin:40px auto;padding:0 20px}h1{font-size:26px;margin:0}h2{font-size:17px;margin:30px 0 8px;border-bottom:1px solid #ddd;padding-bottom:4px}
 h2.pk{border:0;margin-top:40px;font-size:19px;page-break-before:always}pre{white-space:pre-wrap;font:14px/1.6 Georgia,serif;background:#faf7ef;border:1px solid #e6dfcd;padding:14px}.note{color:#666;font-size:12px;font-style:italic}
 .sticker{margin-top:36px;color:#7a5129;font-size:13px}ol li,ul li{margin:3px 0}</style></head><body>
-<h1>${esc(t.title)}: ${esc(s.householdName)}</h1><p>${esc(s.address)}<br><b>${esc(t.ready(s.evidenceScore))}</b></p>
-<h2>${esc(t.programs)}</h2>${li(programs)}<h2>${esc(t.steps)}</h2>${li(steps)}
+<h1>${esc(t.title)}: ${esc(s.householdName)}</h1><p>${esc(t.sample)} · ${esc(s.disaster)} · ${esc(s.today)}</p><p>${esc(s.address)}<br><b>${esc(t.ready(s.evidenceScore))}</b></p>
+<p>${esc(t.notice)}</p><h2>${esc(t.missing)}</h2>${li(missingPapers(s, lang).length ? missingPapers(s, lang).map((x) => `☐ ${x}`) : [t.none])}<h2>${esc(t.programs)}</h2>${li(programs)}<h2>${esc(t.steps)}</h2>${li(steps)}
 ${packetBodies.join("\n")}
 <h2>${esc(t.log)}</h2><ol>${log.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
 <p class="sticker">${esc(t.sticker)}</p></body></html>`;

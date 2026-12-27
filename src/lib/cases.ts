@@ -40,7 +40,8 @@ export class CaseError extends Error {
   constructor(public status: 400 | 404 | 413 | 415, message: string) { super(message); }
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+export const chicagoDate = (date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+const today = () => chicagoDate();
 
 export async function createUserCase(input: { name?: unknown; address?: unknown; language?: unknown; consent?: unknown }): Promise<string> {
   if (input.consent !== true) throw new CaseError(400, "Please agree to how BayouBridge handles your documents first.");

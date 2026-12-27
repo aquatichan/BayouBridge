@@ -194,7 +194,12 @@ export async function addSampleDocuments(caseId: string, docs: CaseDocument[], o
   })) ?? [];
 }
 
-/** Carry earlier approvals onto a (possibly new) plan. Task ids are stable across runs. */
+/** An approval applies to the exact draft reviewed, not a later revision. */
+function samePacket(a: CaseState["packets"][number], b: CaseState["packets"][number]): boolean {
+  return JSON.stringify({ ...a, status: "draft" }) === JSON.stringify({ ...b, status: "draft" });
+}
+
+/** Carry approvals forward only while the corresponding draft is unchanged. */
 function withApprovals(state: CaseState, rec: Pick<CaseRecord, "approvals" | "outbox" | "resolutions">): CaseState {
   const answers = rec.resolutions ?? {};
   return {
@@ -203,9 +208,11 @@ function withApprovals(state: CaseState, rec: Pick<CaseRecord, "approvals" | "ou
     plan: state.plan.map((t) => {
       const answer = answers[t.id.replace(/^task:/, "")];
       if (answer) return { ...t, status: "done" as const, detail: `Confirmed: ${answer}` };
-      return rec.approvals[t.id] && t.status !== "blocked" ? { ...t, approved: true } : t;
+      const draft = state.packets.find((p) => p.programId === t.programId);
+      const reviewed = draft && rec.outbox.some((o) => o.taskId === t.id && samePacket(o.packet, draft));
+      return reviewed && t.status !== "blocked" ? { ...t, approved: true } : { ...t, approved: false };
     }),
-    packets: state.packets.map((p) => (rec.outbox.some((o) => o.packet.id === p.id) ? { ...p, status: "queued" } : p)),
+    packets: state.packets.map((p) => (rec.outbox.some((o) => samePacket(o.packet, p)) ? { ...p, status: "queued" } : p)),
   };
 }
 
@@ -219,7 +226,9 @@ export async function saveRun(state: CaseState, now = Date.now()): Promise<CaseS
       await kv().set(caseKey(state.caseId), seal(JSON.stringify(fresh)), undefined, now);
       return state;
     }
+    const history = rec.state?.audit ?? [];
     rec.state = withApprovals(state, rec);
+    rec.state.audit = [...history, { at: new Date(now).toISOString(), action: "run", ref: String(state.documents.length) }];
     // Keeps what reading the files found out (kind, title, text), plus anything uploaded while the run was going.
     rec.documents = [...state.documents, ...rec.documents.filter((d) => !state.documents.some((x) => x.id === d.id))];
     rec.extraEvents = [];
@@ -259,6 +268,7 @@ export async function resolveConflict(caseId: string, conflictId: string, value:
     detail: `${conflict.field}: the household confirmed "${value}". It is used the next time the drafts are prepared.`, minutesSaved: 3,
   }];
   rec.extraEvents.push(...events);
+  (rec.state.audit ??= []).push({at:new Date().toISOString(),action:"answer",ref:conflict.field});
   return { ok: true, state: rec.state, events };
   })) ?? { ok: false, status: 404, error: "Case not found. Run the agents first." };
 }
@@ -271,7 +281,7 @@ export type ApproveResult =
  * The approval gate. Only POST /api/approve calls this. The change runs under
  * the case's lock, so two requests (a double click) can't both queue the packet.
  */
-export async function approveTask(caseId: string, taskId: string): Promise<ApproveResult> {
+export async function approveTask(caseId: string, taskId: string, reviewed?: string | null): Promise<ApproveResult> {
   return (await updateCase(caseId, (rec): ApproveResult => {
   if (!rec?.state) return { ok: false, status: 404, error: "Case not found. Run the agents first." };
   // In the consumer flow the household approves for themselves; the shared demo case (scripts) is a navigator.
@@ -283,7 +293,8 @@ export async function approveTask(caseId: string, taskId: string): Promise<Appro
   const packet = rec.state.packets.find((p) => p.programId === task.programId);
   if (!packet) return { ok: false, status: 409, error: "No packet has been drafted for this task yet." };
 
-  const existing = rec.outbox.find((o) => o.taskId === taskId);
+  if (rec.profile && reviewed !== undefined && reviewed !== JSON.stringify({...packet,status:"draft"})) return {ok:false,status:409,error:"Review the latest draft before approving."};
+  const existing = rec.outbox.find((o) => o.taskId === taskId && samePacket(o.packet, packet));
   if (existing) return { ok: true, already: true, task: { ...task, approved: true }, events: [], item: existing };
 
   const at = new Date().toISOString();
@@ -296,6 +307,7 @@ export async function approveTask(caseId: string, taskId: string): Promise<Appro
     queuedAt: at,
   };
   rec.outbox.push(item);
+  (rec.state.audit ??= []).push({at,action:"approve",ref:packet.title});
   rec.state = withApprovals(rec.state, rec);
 
   const seq = rec.state.events.length + rec.extraEvents.length;
