@@ -1,5 +1,20 @@
 # BayouBridge
 
+[Open the fictional Reyes case](https://bayoubridge.vercel.app/case?sample=reyes) · [Patch notes](docs/checkpoint/patch-notes.md) · [Verification](docs/checkpoint/verification.md)
+
+## City help desk
+
+Pick a fictional household. Select the first papers and activate the drop area with Enter. Open **Review** to see a partial handoff, date calculations, missing papers, quotes and uncertainty. Use **Next steps** to add the later evidence and inspect each draft before approving it. The practice outbox preserves exactly what was reviewed. An agency makes the decision.
+
+The new case desk uses the single case file layout. The November implementation notes below describe the original 3D experience. Search covers cases opened in this tab. For offline use, save a self-contained HTML packet under Review. The QR contains checklist labels and dates. Practice SMS uses the device messaging app after a consent check. Browser speech recognition depends on device support, and the photo reader requires an Anthropic key. The three demonstration households use synthetic text and need no provider key.
+
+Address search is optional. It contacts Esri as you type after opt-in. Confirming the OpenStreetMap pin asks FEMA for the mapped flood zone, Census for a congressional district, and the Medicare directory for hospitals within 4 km. The services can be offline independently. The system compares document text and conflicts for human review. A possible match, map zone or duplicate flag is a cue for verification.
+
+Storage health is visible on the case page and at `/api/status`. Check for `storage: redis` before recording a restart demo. Memory mode loses cases when the process stops. See the [two-process test](scripts/check-restart.mjs) and use an isolated Redis test database. Use only fictional details and papers.
+
+## November project notes
+
+
 After a hurricane, families in Houston end up with a pile of paperwork: a FEMA letter saying no, an insurance email with a deadline buried in it, a contractor's estimate, damage photos on a phone. Caseworkers spend hours sorting that pile before they can actually help anyone.
 
 BayouBridge sorts it. You give it photos, letters, bills and your own description of what happened, in English or Spanish. It pulls out the facts, finds recovery programs that might fit, says which papers are still missing, asks for the one that would help most, and drafts the packets and letters. Then it waits. Nothing is sent until a person approves it, and even then it only goes to a practice outbox. It only ever says a program is a *possible match*; the agency decides who qualifies.
