@@ -95,7 +95,9 @@ function packageParts(s: CaseState, outbox: OutboxItem[], events: ActivityEvent[
     t, title,
     steps: s.plan.map((x) => `${x.status === "done" || x.approved ? "☑" : "☐"} ${tr(x.title, lang)} (${status(x)})`),
     programs: s.matches.map((m) => `${tr(m.name, lang)}: ${Math.round(m.readiness * 100)}%${m.deadline ? ` · ${m.deadline.date}` : ""}`),
-    log: events.map((e) => `${tr(e.agent, lang)}: ${tr(e.action, lang)}`),
+    log: [...(s.audit ?? []).map(a =>
+      [a.at, a.action==="run" ? (lang==="es"?"Lectura":"Intake") : a.action==="answer" ? (lang==="es"?"Respuesta":"Resolution") : t.approved, tr(a.ref,lang)].join(" · ")
+    ), ...events.map((e) => `${tr(e.agent, lang)}: ${tr(e.action, lang)}`)],
   };
 }
 

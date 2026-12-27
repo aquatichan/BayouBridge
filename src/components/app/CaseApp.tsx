@@ -345,7 +345,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
           {sample && inOffice && <span className="whitespace-nowrap rounded-full bg-amber-soft px-2.5 py-1 font-medium text-amber shadow-sm" title={t.sampleNote}>{es?"Ficticio":"Fictional"}</span>}
           <div className="flex overflow-hidden rounded-full border border-tide/15 bg-panel/75 shadow-[0_8px_30px_rgb(0_0_0/0.4)] backdrop-blur-md">
             {(["en", "es"] as const).map((l) => (
-              <button key={l} onClick={() => chooseLang(l)} className={`px-2.5 py-1 font-semibold ${lang === l ? "bg-bayou text-white" : "text-muted"}`}>{l.toUpperCase()}</button>
+              <button key={l} onClick={() => chooseLang(l)} className={`px-2.5 py-1 font-semibold ${lang === l ? "bg-[#145d94] text-white" : "text-muted"}`}>{l.toUpperCase()}</button>
             ))}
           </div>
           {inOffice && (
