@@ -45,4 +45,11 @@ next-env.d.ts
 
 # Local development analytics and recordings
 /lineage-report.html
-/evidence/
+/evidence/*
+!/evidence/screens/
+!/evidence/research/
+!/evidence/README.md
+!/evidence/recording.md
+!/evidence/office-demo.mp4
+!/evidence/captions.srt
+!/evidence/thumbnail.png

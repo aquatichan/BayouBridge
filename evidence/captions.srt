@@ -1,0 +1,159 @@
+1
+00:00:00,000 --> 00:00:02,700
+Six papers on the desk, half the evidence
+
+2
+00:00:02,700 --> 00:00:03,520
+for an appeal.
+
+3
+00:00:03,520 --> 00:00:05,960
+The Reyes family has a picture of the damage.
+
+4
+00:00:05,960 --> 00:00:08,360
+What they still need is proof they live there
+
+5
+00:00:08,360 --> 00:00:09,760
+and own the home.
+
+6
+00:00:09,760 --> 00:00:11,880
+In November, we could draft a letter,
+
+7
+00:00:11,880 --> 00:00:13,360
+but if Ana came back tomorrow
+
+8
+00:00:13,360 --> 00:00:14,920
+and saw a different caseworker,
+
+9
+00:00:14,920 --> 00:00:17,240
+who would explain what was still missing?
+
+10
+00:00:17,240 --> 00:00:18,600
+This is BayouBridge.
+
+11
+00:00:18,600 --> 00:00:20,160
+Let's walk into the city help desk
+
+12
+00:00:20,160 --> 00:00:22,000
+with the same fictional household.
+
+13
+00:00:22,000 --> 00:00:24,160
+Watch the helpers follow the documents.
+
+14
+00:00:24,160 --> 00:00:26,280
+We can check a fact against the exact words
+
+15
+00:00:26,280 --> 00:00:27,240
+on the paper.
+
+16
+00:00:27,240 --> 00:00:29,320
+This score belongs to the extraction.
+
+17
+00:00:29,320 --> 00:00:31,800
+Only the agency can decide who qualifies.
+
+18
+00:00:31,800 --> 00:00:33,720
+Here's the date behind the countdown.
+
+19
+00:00:33,720 --> 00:00:36,080
+The caseworker can ask for a specific paper
+
+20
+00:00:36,080 --> 00:00:37,800
+while there's still time to find it.
+
+21
+00:00:37,800 --> 00:00:40,360
+This bill covers the month before the storm.
+
+22
+00:00:40,360 --> 00:00:42,680
+The deed connects the family to the property.
+
+23
+00:00:42,680 --> 00:00:45,440
+Now the appeal checklist reaches 100%.
+
+24
+00:00:45,440 --> 00:00:47,840
+I can see the sources and the draft together.
+
+25
+00:00:47,840 --> 00:00:49,240
+I approve this version.
+
+26
+00:00:49,240 --> 00:00:51,720
+Change the draft and it needs a fresh review.
+
+27
+00:00:51,720 --> 00:00:53,320
+This is a practice outbox.
+
+28
+00:00:53,320 --> 00:00:55,080
+There's the same approved packet.
+
+29
+00:00:55,080 --> 00:00:56,600
+We also opened this kind of case
+
+30
+00:00:56,600 --> 00:00:58,280
+across two production deployments
+
+31
+00:00:58,280 --> 00:01:00,760
+and compared every field in the outbox.
+
+32
+00:01:00,760 --> 00:01:02,960
+Ana can read the same case in Spanish.
+
+33
+00:01:02,960 --> 00:01:04,240
+The dates stay put.
+
+34
+00:01:04,240 --> 00:01:06,480
+She can edit a reminder, check consent,
+
+35
+00:01:06,480 --> 00:01:08,040
+and open it in messages.
+
+36
+00:01:08,040 --> 00:01:10,200
+The code shares a checklist and dates.
+
+37
+00:01:10,200 --> 00:01:12,280
+The full copy opens offline.
+
+38
+00:01:12,280 --> 00:01:13,960
+Now a caseworker on the next shift
+
+39
+00:01:13,960 --> 00:01:16,200
+can see what Ana brought, what she approved,
+
+40
+00:01:16,200 --> 00:01:17,550
+and what still needs a call.
