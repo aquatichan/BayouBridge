@@ -118,3 +118,51 @@ body:has(main.landing) { background: var(--night); }
 @keyframes bb-feed-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .bb-feed-in:first-child { animation: bb-feed-in 300ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .bb-flash, .bb-feed-in:first-child { animation: none; } }
+
+.case-desk {overflow-wrap:anywhere}
+.case-desk :is(button,summary,select){cursor:pointer; min-height:36px}
+.case-desk nav {flex-wrap:wrap;mask-image:none}
+.case-desk :is(article,header,section,nav,button,input,textarea,summary,div) {border-radius:4px;box-shadow:none}
+.case-desk .text-muted {color:#b9c9da}
+.case-desk nav button[aria-pressed=true]{color:var(--night)}
+.bb-review {font-size:.94rem;line-height:1.6}
+.bb-review h2 {font:2rem var(--font-newsreader),serif}
+.bb-review h3 {margin:1.5rem 0 .5rem;font-weight:700}
+.bb-review details {border-bottom:1px solid #415168;padding:.65rem 0}
+.bb-review summary {font-weight:600}
+.bb-review summary span {float:right;color:var(--tide)}
+.bb-review p,.bb-review li {margin:.5rem 0}
+.bb-review textarea {width:100%;padding:.6rem;border:1px solid #71849a}
+.bb-review button {margin:.4rem .5rem .4rem 0;padding:.45rem .7rem;border:1px solid currentColor}
+.bb-review svg {max-width:100%;height:auto}
+:focus-visible {outline:3px solid currentColor;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){
+  *, *::before, *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+.case-desk header > div {border:none;background:transparent}
+.case-desk :is(p,li,summary,nav button) {font-size:max(0.875rem,1em)}
+.case-desk nav button {min-height:44px}
+.case-desk nav button[aria-pressed=true] {background:var(--tide)}
+.case-desk button[disabled] {cursor:wait}
+.bb-review {line-height:1.55}
+.bb-review summary {display:flex;justify-content:space-between;gap:1rem;align-items:center}
+.bb-review summary::before {content:"+"}
+.bb-review details[open] summary::before {content:"−"}
+.bb-review summary span {margin-left:auto;text-align:right}
+.bb-review h3 {border-top:1px solid var(--line);padding-top:1rem;font-size:1.15rem}
+@media(min-width:760px){
+  .bb-review {padding:1rem 1.65rem}
+  .bb-review h2 {font-size:2.6rem}
+}
+@media(max-width:440px){
+  .case-desk header {gap:4px}
+  .case-desk header button {padding-inline:7px}
+  .case-desk nav button {padding-inline:8px}
+  .case-desk section > div {padding-inline:8px}
+}
+
+.case-desk .bg-bayou.text-white {background:#145d94;color:#fff}
+.case-desk :focus-visible {outline-color:#ffe8af}
+.case-desk nav {overflow:visible}
+.case-desk .bb-review small {font-size:.85rem;line-height:1.45}

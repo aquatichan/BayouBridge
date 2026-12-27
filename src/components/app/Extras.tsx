@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { tr } from "@/lib/es";
+import { deadlineCalendar } from "@/lib/handoff";
 import { recoveryHtml, recoveryMarkdown } from "@/lib/packetDoc";
 import type { ActivityEvent, CaseDocument, CaseState, EvidenceType, OutboxItem, PlanTask } from "@/lib/types";
 import type { Lang } from "./i18n";
@@ -19,7 +20,7 @@ const T = {
     inDays: (n: number) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`), ago: (n: number) => `${n} days ago`, sent: "approved",
     why: "Why is this waiting?", onFile: "On file", missing: "Missing", rule: (p: string, n: number) => `${p} asks for all ${n} of these.`, source: "Rule source",
     live: "Live activity", noActivity: "The helpers' work shows up here as it happens.",
-    approveAll: (n: number) => `Approve all ${n} ready`, pkg: "Recovery package", pkgOpen: "Open / save as PDF", pkgMd: "Download (.md)",
+    approveAll: (n: number) => `Approve all ${n} ready`, pkg: "Caseworker handoff", calendar: "Download deadlines (.ics)", pkgOpen: "Open / save as PDF", pkgMd: "Download (.md)",
     needed: "Needed", lightsUp: "This paper fills this step",
   },
   es: {
@@ -30,7 +31,7 @@ const T = {
     inDays: (n: number) => (n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`), ago: (n: number) => `hace ${n} días`, sent: "aprobado",
     why: "¿Por qué está en espera?", onFile: "Ya está", missing: "Falta", rule: (p: string, n: number) => `${p} pide estos ${n}.`, source: "Fuente de la regla",
     live: "Actividad en vivo", noActivity: "El trabajo de los ayudantes aparece aquí en el momento.",
-    approveAll: (n: number) => `Aprobar los ${n} listos`, pkg: "Paquete de recuperación", pkgOpen: "Abrir / guardar como PDF", pkgMd: "Descargar (.md)",
+    approveAll: (n: number) => `Aprobar los ${n} listos`, pkg: "Paquete de recuperación para el trabajador social", calendar: "Descargar fechas (.ics)", pkgOpen: "Abrir / guardar como PDF", pkgMd: "Descargar (.md)",
     needed: "Lo piden", lightsUp: "Este papel completa este paso",
   },
 };
@@ -245,6 +246,11 @@ export function RecoveryPackage({ s, outbox, events, lang }: { s: CaseState; out
     Object.assign(document.createElement("a"), { href: url, download: `recovery-package-${s.householdName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.md` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const calendar = () => {
+    const url = URL.createObjectURL(new Blob([deadlineCalendar(s, lang)], { type: "text/calendar;charset=utf-8" }));
+    Object.assign(document.createElement("a"), { href: url, download: "bayoubridge-deadlines.ics" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const open = () => {
     const w = window.open("", "_blank");
     if (!w) return download(); // pop-up blocked: save the Markdown instead of doing nothing
@@ -257,6 +263,7 @@ export function RecoveryPackage({ s, outbox, events, lang }: { s: CaseState; out
       <span className="text-xs font-semibold text-ink">📦 {t.pkg}</span>
       <button type="button" onClick={open} className="rounded-full bg-moss px-3 py-1 text-xs font-semibold text-night">{t.pkgOpen}</button>
       <button type="button" onClick={download} className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-ink">{t.pkgMd}</button>
+      <button type="button" onClick={calendar} className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-ink">{t.calendar}</button>
     </div>
   );
 }

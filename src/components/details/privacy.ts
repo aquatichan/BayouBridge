@@ -81,7 +81,7 @@ const en: Article = {
     {
       heading: "What stays in my browser?",
       paragraphs: [
-        "Two small things. Your language choice is saved in your browser’s local storage so the site remembers English or Spanish. Your case’s identifier is saved in session storage for that tab, so reloading the page brings your case back; it is cleared when you close the tab or delete the case. BayouBridge sets no cookies.",
+        "The optional address search sends the search text to Esri. The pin uses OpenStreetMap. Confirming it shares coordinates with FEMA, Census and a Medicare hospital directory. Browser dictation may use an external speech service. Offline copies stay on your device until removed. Your language choice is saved in your browser’s local storage so the site remembers English or Spanish. Case IDs, household labels, missing counts and dates are saved in session storage for that tab, so reloading the page brings your case back; it is cleared when you close the tab or delete the case. BayouBridge sets no cookies.",
         "Before a photo leaves your device, your browser shrinks it to 1,600 pixels on its longest side and saves it again. That also removes hidden data cameras add, including the location where the photo was taken. PDFs, text files and GIF images are sent as they are.",
       ],
     },
@@ -149,7 +149,7 @@ const es: Article = {
     {
       heading: "¿Qué queda en mi navegador?",
       paragraphs: [
-        "Dos cosas pequeñas. Su idioma se guarda en el almacenamiento local del navegador para recordar inglés o español. El identificador de su caso se guarda en el almacenamiento de sesión de esa pestaña, para que al recargar vuelva su caso; se borra al cerrar la pestaña o al borrar el caso. BayouBridge no usa cookies.",
+        "La búsqueda opcional envía la dirección a Esri. El mapa usa OpenStreetMap. Al confirmar, las coordenadas se comparten con FEMA, el Censo y el directorio de hospitales de Medicare. El dictado puede usar un servicio externo. Las copias locales permanecen hasta que las borre. Su idioma se guarda en el almacenamiento local del navegador para recordar inglés o español. Los identificadores, los nombres del hogar, las cantidades pendientes y las fechas se guardan en el almacenamiento de sesión de esa pestaña, para que al recargar vuelva su caso; se borra al cerrar la pestaña o al borrar el caso. BayouBridge no usa cookies.",
         "Antes de que una foto salga de su dispositivo, el navegador la reduce a 1.600 píxeles en su lado más largo y la vuelve a guardar. Eso también quita datos ocultos que agregan las cámaras, incluida la ubicación donde se tomó. Los PDF, los textos y las imágenes GIF se envían tal cual.",
       ],
     },

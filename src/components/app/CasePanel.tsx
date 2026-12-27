@@ -1,5 +1,6 @@
 "use client";
 
+import Review from "./Review";
 import { useState } from "react";
 import { extractionLabel, extractionTooltip } from "@/lib/labels";
 import type { ActivityEvent, CaseDocument, CaseState, ExtractionSummary, OutboxItem, PlanTask, TaskUpdate } from "@/lib/types";
@@ -18,7 +19,7 @@ const ICON: Record<CaseDocument["kind"], string> = {
   bank_statement: "🏦", lease: "🏠", id_card: "🪪", insurance_policy: "📄", medical_letter: "🩺", receipt: "🧾", deed: "📜", other: "📎",
 };
 
-type Tab = "next" | "programs" | "docs" | "household" | "outbox";
+type Tab = "review" | "next" | "programs" | "docs" | "household" | "outbox";
 
 function fmt(iso: string, lang: Lang) {
   return new Date(iso + "T12:00:00Z").toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -37,8 +38,6 @@ export default function CasePanel(props: {
   /** Which extractor actually read the documents in the last run (null until a run finishes). */
   mode: ExtractionSummary | null; approving: string | null; approveError: string | null;
   onApprove: (t: PlanTask) => void; onUpload: (files: File[]) => void;
-  /** Approve every step that is ready, one after another. */
-  onApproveAll: () => void;
   householdName: string;
   /** The household typed out a document. */
   onType: (d: TypedDoc) => void;
@@ -55,16 +54,16 @@ export default function CasePanel(props: {
   const read = new Set(events.filter((e) => /^(Read|Reused) /.test(e.action)).flatMap((e) => e.refs ?? []));
   const docs = s?.documents ?? [];
   const tabs: [Tab, string, number?][] = [
-    ["next", t.tabs.next], ["programs", t.tabs.programs, s?.matches.length], ["docs", t.tabs.docs, docs.length],
+    ["next", t.tabs.next], ["review",lang==="es"?"Revisión":"Review"], ["programs", t.tabs.programs, s?.matches.length], ["docs", t.tabs.docs, docs.length],
     ["household", t.tabs.household], ["outbox", t.tabs.outbox, outbox.length],
   ];
 
   return (
     <section className="flex min-h-0 flex-col rounded-3xl border border-tide/15 bg-panel/80 backdrop-blur-xl md:h-full md:rounded-none md:border-0 md:bg-transparent md:backdrop-blur-none">
       <div className="flex items-center gap-1 border-b border-line p-2 md:px-3 md:pt-3">
-      <nav className="flex min-w-0 flex-1 gap-1 overflow-x-auto pr-4 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none]" aria-label="Case">
+      <nav className="flex min-w-0 flex-1 gap-1 flex-wrap [scrollbar-width:none]" aria-label={lang==="es"?"Caso":"Case"}>
         {tabs.map(([id, label, n]) => (
-          <button key={id} onClick={() => setTab(id)}
+          <button key={id} aria-pressed={id===tab} onClick={() => setTab(id)}
             className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${tab === id ? "bg-tide text-night" : "text-muted hover:bg-bg"}`}>
             {label}{n ? <span className="ml-1 opacity-70">{n}</span> : null}
           </button>
@@ -83,6 +82,8 @@ export default function CasePanel(props: {
             <span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />{t.sending}
           </p>
         )}
+        {s && !running && tab === "review" && <Review key={lang+s.caseId+s.today+s.documents.length+s.audit?.length} s={s} lang={lang} events={events} outbox={outbox}/>}
+        {tab === "review" && (!s || running) && <Waiting>{t.waitingResults}</Waiting>}
         {tab === "next" && <NextSteps {...props} has={has} read={read} />}
 
         {tab === "programs" && (s && has("Matched recovery pathways") ? s.matches.map((m) => (
@@ -161,7 +162,7 @@ export default function CasePanel(props: {
             <PacketActions item={o} lang={lang} s={s} />
           </article>
         )) : <Waiting>{t.outboxEmpty}</Waiting>)}
-        {tab === "outbox" && s && outbox.length > 0 && <RecoveryPackage s={s} outbox={outbox} events={events} lang={lang} />}
+        {tab === "outbox" && s && <RecoveryPackage s={s} outbox={outbox} events={events} lang={lang} />}
 
 
         {running && tab !== "next" && <p className="text-center text-[11px] text-muted">{t.working}…</p>}
@@ -204,11 +205,11 @@ function Waiting({ children }: { children: React.ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-line px-3 py-6 text-center text-sm text-muted">{children}</p>;
 }
 
-function NextSteps({ s, events, running, lang, sample, pile, queued, onDropPapers, approving, approveError, onApprove, onApproveAll, onUpload, onType, uploading, onResolve, has, read, outbox, householdName }: Parameters<typeof CasePanel>[0] & { has: (a: string) => boolean; read: Set<string> }) {
+function NextSteps({ s, events, running, lang, sample, pile, queued, onDropPapers, approving, approveError, onApprove, onUpload, onType, uploading, onResolve, has, read, outbox, householdName }: Parameters<typeof CasePanel>[0] & { has: (a: string) => boolean; read: Set<string> }) {
   const t = STRINGS[lang];
   const x = extrasText(lang);
   const dragged = useDraggedEvidence();
-  const ready = s?.plan.filter((p) => p.status === "needs_approval" && !p.approved) ?? [];
+
   const [typing, setTyping] = useState(false);
   const total = s?.documents.length ?? 0;
   return (
@@ -240,7 +241,10 @@ function NextSteps({ s, events, running, lang, sample, pile, queued, onDropPaper
         </div>
       )}
 
-      {s && has("Built recovery plan") && <DeadlineStrip s={s} lang={lang} />}
+      {s && !running && <>
+        {s.extraction.sample && <p className="text-sm text-amber">{lang==="es"?"Simulación ficticia":"Fictional simulation"} · {s.today}</p>}
+        <DeadlineStrip s={s} lang={lang} />
+      </>}
 
       {s?.followUp && has("Scored evidence") && (
         <div id="bb-followup" className="rounded-2xl border border-bayou/40 bg-bayou-soft/40 p-3">
@@ -279,10 +283,6 @@ function NextSteps({ s, events, running, lang, sample, pile, queued, onDropPaper
         <div>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-muted">{t.plan}</h3>
-            {ready.length > 1 && (
-              <button type="button" onClick={onApproveAll} disabled={running || !!approving}
-                className="rounded-full bg-tide px-3 py-1 text-xs font-semibold text-night hover:brightness-110 disabled:opacity-50">✓ {x.approveAll(ready.length)}</button>
-            )}
           </div>
           {approveError && <p role="alert" className="mb-2 rounded-xl bg-clay-soft p-2 text-xs text-clay">{approveError}</p>}
           <ol className="space-y-2">{s.plan.map((task) => {
@@ -318,8 +318,7 @@ function NextSteps({ s, events, running, lang, sample, pile, queued, onDropPaper
               <WhyBlocked task={task} s={s} lang={lang} />
               {task.status === "needs_approval" && (task.approved
                 ? <span className="mt-2 inline-block rounded-full bg-moss px-2.5 py-1 text-[11px] font-medium text-night">{t.approved}</span>
-                : <button onClick={() => onApprove(task)} disabled={running || approving === task.id}
-                  className="mt-2 rounded-full border border-tide/60 px-3 py-1 text-xs font-semibold text-tide hover:bg-tide hover:text-night disabled:opacity-50">{t.approve}</button>)}
+                : null)}
               {task.status === "needs_approval" && !task.approved && (() => {
                 const p = s.packets.find((x) => x.programId === task.programId);
                 return p && (
@@ -336,6 +335,9 @@ function NextSteps({ s, events, running, lang, sample, pile, queued, onDropPaper
                       </>
                     )}
                     <p className="mt-1.5 text-[11px] text-muted">{t.previewNote}</p>
+                    {p.form && <pre className="whitespace-pre-wrap">{p.form[lang]}</pre>}
+                    {p.citations.map(c=><blockquote key={c.factId}>{tr(s.documents.find(d=>d.id===c.docId)?.title ?? c.docId,lang)} · “{c.quote}”</blockquote>)}
+                    <button type="button" disabled={running || !!approving} className="mt-3 border border-tide px-3 py-2 text-tide" onClick={()=>onApprove(task)}>{lang==="es"?"Revisé este borrador · Aprobar":"I reviewed this draft · Approve"}</button>
                   </details>
                 );
               })()}

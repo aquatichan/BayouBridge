@@ -1,5 +1,6 @@
 "use client";
 
+import Location from "./Location";
 import { useEffect, useRef, useState } from "react";
 import { ACCEPT, MAX_FILES, problemWith } from "@/lib/client/files";
 import { TYPED_CHARS, TYPED_KINDS, type TypedKind } from "@/lib/typedKinds";
@@ -12,7 +13,7 @@ import { STRINGS, type Lang } from "./i18n";
 
 export function Card({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-gradient-to-b from-bg/20 via-bg/50 to-bg/80 p-4">
+    <div className="relative grid place-items-center p-4">
       <div className={`fade-up my-auto w-full ${wide ? "max-w-xl" : "max-w-lg"} rounded-3xl border border-tide/20 bg-panel/80 p-5 shadow-[0_0_0_1px_rgb(125_211_252/0.06),0_30px_80px_rgb(0_0_0/0.55),0_0_60px_rgb(47_143_216/0.15)] backdrop-blur-xl md:p-7`}>
         {children}
       </div>
@@ -65,6 +66,7 @@ export function Home({ lang, onSubmit, onBack, busy, error }: {
   lang: Lang; onSubmit: (v: { address: string; name: string }) => void; onBack: () => void; busy: boolean; error?: string | null;
 }) {
   const t = STRINGS[lang];
+  const [pinned, setPinned] = useState(false);
   const [address, setAddress] = useState("");
   const [name, setName] = useState("");
   return (
@@ -73,10 +75,11 @@ export function Home({ lang, onSubmit, onBack, busy, error }: {
       <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit({ address, name }); }}>
         <label className="block text-sm font-semibold text-ink">
           {t.address}
-          <input required minLength={5} maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="street-address"
+          <input required minLength={5} maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} readOnly={pinned} autoComplete="street-address"
             className="mt-1 w-full rounded-xl border border-line bg-bg/70 px-3 text-ink placeholder:text-muted/70 py-2.5 text-base font-normal outline-none focus:border-bayou" />
           <span className="mt-1 block text-xs font-normal text-muted">{t.addressHint}</span>
         </label>
+        <Location address={address} select={setAddress} es={lang==="es"} onPin={setPinned}/>
         <label className="block text-sm font-semibold text-ink">
           {t.name}
           <input maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
@@ -337,6 +340,7 @@ export function Upload({ lang, claudeOn, onSubmit, busy, error }: {
         <textarea value={words} onChange={(e) => setWords(e.target.value)} rows={4} maxLength={4000} placeholder={t.yourWordsHint}
           className="mt-1 w-full rounded-xl border border-line bg-bg/70 px-3 text-ink placeholder:text-muted/70 py-2 text-base font-normal outline-none focus:border-bayou" />
       </label>
+      <p className="mt-2 text-xs text-muted">{lang==="es"?"Revise la transcripción antes de continuar. El dictado depende del navegador y puede usar un servicio de voz externo.":"Review the transcript before continuing. Dictation depends on browser support and may use an external speech service."}</p>
       {dictation.supported && (
         <button type="button" onClick={dictation.toggle}
           className={`mt-1 rounded-full px-3 py-1 text-xs font-semibold ${dictation.on ? "bg-clay text-white" : "bg-bg text-ink"}`}>
@@ -347,7 +351,7 @@ export function Upload({ lang, claudeOn, onSubmit, busy, error }: {
       {error && <p role="alert" className="mt-3 rounded-xl bg-clay-soft p-2 text-xs text-clay">{tr(error, lang)}</p>}
       <div className="mt-5 flex items-center justify-between gap-2">
         <span className="text-xs text-muted">{t.files(files.length + typed.length)}</span>
-        <button className={primary} disabled={busy || (!files.length && !typed.length && !words.trim())} onClick={() => onSubmit(files.map((f) => f.file), words, typed)}>
+        <button className={primary} disabled={busy || dictation.on || (!files.length && !typed.length && !words.trim())} onClick={() => onSubmit(files.map((f) => f.file), words, typed)}>
           {busy ? (
             <span className="inline-flex items-center gap-2">
               <span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />{t.sending}
