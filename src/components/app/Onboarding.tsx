@@ -13,7 +13,7 @@ import { STRINGS, type Lang } from "./i18n";
 
 export function Card({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="relative grid place-items-center p-4">
+    <div className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-gradient-to-b from-bg/20 via-bg/50 to-bg/80 p-4">
       <div className={`fade-up my-auto w-full ${wide ? "max-w-xl" : "max-w-lg"} rounded-3xl border border-tide/20 bg-panel/80 p-5 shadow-[0_0_0_1px_rgb(125_211_252/0.06),0_30px_80px_rgb(0_0_0/0.55),0_0_60px_rgb(47_143_216/0.15)] backdrop-blur-xl md:p-7`}>
         {children}
       </div>

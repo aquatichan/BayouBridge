@@ -70,7 +70,7 @@ export default function CasePanel(props: {
         ))}
       </nav>
       {props.onCollapse && (
-        <button onClick={props.onCollapse} aria-label="Hide panel" title="Hide panel"
+        <button onClick={props.onCollapse} aria-label={lang==="es"?"Ocultar panel":"Hide panel"} title={lang==="es"?"Ocultar panel":"Hide panel"}
           className="grid size-8 shrink-0 place-items-center rounded-full text-lg text-muted transition hover:bg-bayou-soft hover:text-tide">›</button>
       )}
       </div>
@@ -337,7 +337,7 @@ function NextSteps({ s, events, running, lang, sample, pile, queued, onDropPaper
                     <p className="mt-1.5 text-[11px] text-muted">{t.previewNote}</p>
                     {p.form && <pre className="whitespace-pre-wrap">{p.form[lang]}</pre>}
                     {p.citations.map(c=><blockquote key={c.factId}>{tr(s.documents.find(d=>d.id===c.docId)?.title ?? c.docId,lang)} · “{c.quote}”</blockquote>)}
-                    <button type="button" disabled={running || !!approving} className="mt-3 border border-tide px-3 py-2 text-tide" onClick={()=>onApprove(task)}>{lang==="es"?"Revisé este borrador · Aprobar":"I reviewed this draft · Approve"}</button>
+                    <button type="button" disabled={running || !!approving} className="mt-3 rounded-full bg-tide px-4 py-2 font-semibold text-night" onClick={()=>onApprove(task)}>{lang==="es"?"Revisé este borrador · Aprobar":"I reviewed this draft · Approve"}</button>
                   </details>
                 );
               })()}

@@ -113,7 +113,7 @@ export default function Office({
                 </span>
               )}
               <span style={on ? { background: m.color } : undefined}
-                className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-sm ${on ? "border-transparent text-night shadow-[0_0_18px_currentColor]" : "border-tide/20 bg-night/75 text-ink backdrop-blur-sm"}`}>
+                className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow-sm ${on ? "border-transparent text-white shadow-[0_0_18px_currentColor]" : "border-tide/20 bg-night/75 text-ink backdrop-blur-sm"}`}>
                 <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: on ? "#06142b" : m.color }} />
                 {L(m.name)}
               </span>

@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Directory, { removeEntry } from "./Directory";
+import Office from "@/components/office/Office";
 import Image from "next/image";
 import { MAX_FILES, shrinkImage } from "@/lib/client/files";
 import { RunError, streamRun } from "@/lib/client/stream";
 
+import { OfficeDirector } from "@/lib/office/director";
 import type { ActivityEvent, CaseState, ExtractionSummary, OutboxItem, PlanTask, TaskUpdate } from "@/lib/types";
 import CasePanel from "./CasePanel";
 import { checkFiles, Consent, Home, SamplePicker, Upload, Welcome, type TypedDoc } from "./Onboarding";
@@ -22,6 +24,9 @@ const SESSION_KEY = "bayoubridge.case";
 /** The server no longer has this case (expired, deleted, or a different server instance answered). */
 const isGone = (msg: string) => /expired or was deleted|Case not found/i.test(msg);
 const LANG_KEY = "bayoubridge.lang";
+const SIDE_MIN = 340, SIDE_MAX = 640, SIDE_RAIL = 56; // desktop sidebar: resizable between min/max, or collapsed to a rail
+const SIDE_KEY = "bayoubridge.sidebar";
+
 const store = {
   get: (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string) => { try { sessionStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -35,9 +40,47 @@ async function postJSON<T>(url: string, body: unknown): Promise<T> {
   return data as T;
 }
 
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const update = () => setWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
+/** Where the app opens: its own welcome, straight to consent ("Start a case"), or the sample picker. */
 export type CaseAppStart = "welcome" | "consent" | "sample";
 
 export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppStart; demo?: DemoId }) {
+  const wide = useWide();
+  // The desktop sidebar: drag its left edge to resize, or fold it to a rail. Remembered per browser.
+  const [sideW, setSideW] = useState(420);
+  const [collapsed, setCollapsed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(SIDE_KEY) ?? "null");
+      if (v && typeof v.w === "number") { setSideW(Math.min(SIDE_MAX, Math.max(SIDE_MIN, v.w))); setCollapsed(!!v.c); }
+    } catch {}
+  }, []);
+  useEffect(() => { try { localStorage.setItem(SIDE_KEY, JSON.stringify({ w: sideW, c: collapsed })); } catch {} }, [sideW, collapsed]);
+  function startDrag(e: React.PointerEvent) {
+    e.preventDefault();
+    setDragging(true);
+    const move = (ev: PointerEvent) => {
+      const w = window.innerWidth - ev.clientX;
+      if (w < SIDE_MIN - 90) { setCollapsed(true); return; } // drag far enough right and it folds away
+      setCollapsed(false);
+      setSideW(Math.min(SIDE_MAX, Math.max(SIDE_MIN, w)));
+    };
+    const up = () => { setDragging(false); window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
   const [lang, setLang] = useState<Lang>("en");
   const t = STRINGS[lang];
   useEffect(()=>{document.documentElement.lang=lang},[lang]);
@@ -71,6 +114,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
   const [claudeOn, setClaudeOn] = useState<boolean | null>(null);
   const [menu, setMenu] = useState(false);
 
+  const director = useMemo(() => Object.assign(new OfficeDirector(), { ambient: true }), []);
   const eventsRef = useRef<ActivityEvent[]>([]);
   useEffect(() => { eventsRef.current = events; }, [events]);
 
@@ -115,14 +159,15 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
     const before = opts.incremental ? eventsRef.current : [];
     setRunning(true); setError(null); setApproveError(null); setTasks({});
     if (!opts.incremental) { setState(null); setEvents([]); setMode(null); }
+    director.newRun(opts.newDocs);
     const body = { caseId: id, incremental: opts.incremental, addDocumentIds: opts.addDocumentIds };
     const finish = (final: CaseState, extraction: ExtractionSummary) => {
       setState(final); setMode(extraction); setEvents([...before, ...final.events]);
     };
     try {
       const streamed = await streamRun(body, {
-        task: (u) => { setTasks((x) => ({ ...x, [u.id]: u })); },
-        agent: (e) => { setEvents((x) => [...x, e]); },
+        task: (u) => { director.onTask(u); setTasks((x) => ({ ...x, [u.id]: u })); },
+        agent: (e) => { director.onEvent(e); setEvents((x) => [...x, e]); },
         state: (part) => setState((prev) => {
           if (part.caseId && prev && opts.incremental) return { ...prev, documents: part.documents ?? prev.documents };
           return { ...(prev ?? (part as CaseState)), ...part };
@@ -132,6 +177,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
       if (!streamed) {
         // No live stream (blocked by a proxy, say): run it in one request and let the office act it out.
         const d = await postJSON<{ state: CaseState; extraction: ExtractionSummary }>("/api/run", body);
+        d.state.events.forEach((e) => director.onEvent(e));
         finish(d.state, d.extraction);
       }
     } catch (e) {
@@ -146,7 +192,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
     } finally {
       setRunning(false); setTasks({});
     }
-  }, []);
+  }, [director]);
 
   /** Rebuild a lost sample case: a fresh copy, the same papers, then the same answers. Returns the new id. */
   async function recoverSample(): Promise<string | null> {
@@ -198,6 +244,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
       setCaseId(d.caseId); setSample(true); setHousehold(d.profile); setSamplePapers(d.papers); setDemoId(which); setOutbox([]);
       setState(null); setEvents([]); setMode(null);
       droppedRef.current = []; setDropped([]); pending.current = []; setQueued(0); answers.current = {};
+      director.newRun(0);
       setStep("office");
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -211,6 +258,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
       const d = await post(caseId);
       answers.current[conflictId] = value;
       setState((prev) => prev && { ...prev, conflicts: d.conflicts, plan: d.plan, audit:[...(prev.audit ?? []),{at:new Date().toISOString(),action:"answer",ref:prev.conflicts.find(c=>c.id===conflictId)?.field ?? conflictId}] });
+      d.events.forEach((e) => director.onEvent(e));
       setEvents((x) => [...x, ...d.events]);
     } catch (e) { setApproveError((e as Error).message); }
   }
@@ -279,6 +327,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
         plan: prev.plan.map((x) => (x.id === d.task.id ? d.task : x)),
         packets: prev.packets.map((p) => (p.id === d.item.packet.id ? d.item.packet : p)),
       });
+      d.events.forEach((e) => director.onEvent(e));
       setEvents((x) => [...x, ...d.events]);
       setOutbox((o) => (o.some((x) => x.id === d.item.id) ? o : [...o, d.item]));
     } catch (e) {
@@ -297,6 +346,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
     store.del(SESSION_KEY);
     setCaseId(null); setState(null); setEvents([]); setOutbox([]); setMode(null); setHousehold(null); setSamplePapers([]); setDemoId(null);
     droppedRef.current = []; setDropped([]); pending.current = []; setQueued(0); answers.current = {};
+    director.newRun(0);
     setStep("welcome");
     if (!sample) setNotice(t.deleted);
   }
@@ -312,6 +362,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
     if (later.length && state?.plan.length) return { title: t.laterTitle, body: t.laterBody, papers: later };
     return null;
   }, [sample, samplePapers, dropped, state, household, t]);
+  const minutes = events.reduce((n,e)=>n+(e.minutesSaved??0),0);
   const inOffice = step === "office";
   const [localDate, setLocalDate] = useState("");
   useEffect(()=>{
@@ -323,11 +374,24 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
   const current = useMemo(()=>state?.extraction && !state.extraction.sample && localDate && state.today!==localDate ? {...state,today:localDate} : state,[state,localDate]);
   const es = lang==="es";
 
+  const sideOpen = !collapsed;
+  const side = inOffice && wide ? (sideOpen ? sideW : SIDE_RAIL) : 0;
+
   return (
-    <div className="case-desk mx-auto max-w-4xl px-3 pb-16" lang={lang}>
-      <header className="relative z-40 flex flex-wrap items-center justify-between gap-2 border-b border-line py-3">
+    <div className="min-h-screen md:h-screen md:overflow-hidden" style={{ ["--side" as string]: `${side}px` }}>
+      {/* The office. Full screen on desktop; the top half of the screen on phones. */}
+      <Office
+        director={director} lang={lang}
+        hud={inOffice}
+        className="relative h-[56vh] md:fixed md:inset-0 md:h-auto"
+        followClass="left-3 top-16 md:left-4 md:top-20"
+        chipsClass="inset-x-2 bottom-2 md:left-4 md:right-[calc(var(--side)+16px)] md:bottom-4 transition-[right] duration-300"
+        rightInset={side}
+      />
+
+      <header className="fixed inset-x-0 top-0 z-40 flex items-center gap-2 px-3 py-2 transition-[right] duration-300 md:right-[var(--side)] md:px-4 md:py-3">
         <div className="flex min-w-0 items-center gap-2 rounded-full border border-tide/15 bg-panel/75 shadow-[0_8px_30px_rgb(0_0_0/0.4)] backdrop-blur-md py-1 pl-1 pr-3">
-          <Link href="/" aria-label={es?"Inicio de BayouBridge":"BayouBridge home"} className="shrink-0">
+          <Link href="/" aria-label="BayouBridge home" className="shrink-0">
             <Image src="/logo.png" alt="" width={28} height={28} className="size-7 shrink-0" />
           </Link>
           <div className="min-w-0 leading-tight">
@@ -336,6 +400,7 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1.5 text-xs">
+          {inOffice && minutes > 0 && <span className="hidden whitespace-nowrap rounded-full bg-bayou-soft px-2.5 py-1 font-semibold text-tide shadow-sm lg:inline">⏱ {t.minutes(minutes)}</span>}
           {inOffice && mode && !running && (
             <span title={tr(extractionTooltip(mode), lang)}
               className="hidden whitespace-nowrap rounded-full border border-tide/15 bg-panel/75 px-2.5 py-1 font-medium text-muted shadow-sm backdrop-blur-md sm:inline">
@@ -352,7 +417,8 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
             <div className="relative">
               <button onClick={() => setMenu((m) => !m)} aria-label={es?"Menú":"Menu"} aria-expanded={menu} className="rounded-full border border-tide/15 bg-panel/75 shadow-[0_8px_30px_rgb(0_0_0/0.4)] backdrop-blur-md px-2.5 py-1 font-bold text-ink">⋯</button>
               {menu && (
-                <div className="absolute right-0 top-9 w-48 overflow-hidden rounded-xl border border-tide/15 bg-panel/95 text-sm shadow-[0_20px_50px_rgb(0_0_0/0.5)] backdrop-blur-md">
+                <div className="absolute right-0 top-9 max-h-[75dvh] w-72 max-w-[90vw] overflow-y-auto rounded-xl border border-tide/15 bg-panel/95 text-sm shadow-[0_20px_50px_rgb(0_0_0/0.5)] backdrop-blur-md">
+                  <div className="px-3 pt-3"><Directory s={running ? null : state} sample={sample} es={es}/></div>
                   <button onClick={forget} className="block w-full px-3 py-2 text-left hover:bg-bg">{sample ? t.menu.restart : t.menu.delete}</button>
                   <Link href="/details" className="block px-3 py-2 hover:bg-bg">{t.menu.details}</Link>
                 </div>
@@ -362,7 +428,6 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
         </div>
       </header>
 
-      <Directory s={running ? null : state} sample={sample} es={es}/>
       {(error || notice) && (
         <div role="alert" className="fixed inset-x-0 top-16 z-50 mx-auto w-fit max-w-[92vw] rounded-full bg-ink px-4 py-2 text-xs text-night shadow-lg md:top-4">
           {error ? `${t.error}: ${tr(error, lang)}` : notice}
@@ -377,14 +442,32 @@ export default function CaseApp({ start = "welcome", demo }: { start?: CaseAppSt
       {step === "upload" && <Upload lang={lang} claudeOn={claudeOn} busy={busy} error={error} onSubmit={upload} />}
 
       {inOffice && (
-        <main aria-label={t.tabs.next}>
-            <h1 className="mb-3 font-serif text-3xl">{household?.name} · {es?"Expediente":"Case file"}</h1>
+        <aside aria-label={t.tabs.next}
+          className="relative z-30 p-3 md:fixed md:inset-y-0 md:right-0 md:flex md:flex-col md:border-l md:border-tide/15 md:bg-night/80 md:p-0 md:shadow-[-30px_0_80px_rgb(0_0_0/0.45)] md:backdrop-blur-xl"
+          style={wide ? { width: side, transition: dragging ? "none" : "width 300ms cubic-bezier(.2,.8,.2,1)" } : undefined}>
+          {wide && sideOpen && (
+            <div role="separator" aria-orientation="vertical" aria-label={es?"Cambiar ancho del panel":"Resize panel"} aria-valuenow={sideW} aria-valuemin={SIDE_MIN} aria-valuemax={SIDE_MAX} tabIndex={0}
+              onPointerDown={startDrag} onDoubleClick={() => setSideW(420)}
+              onKeyDown={(e) => { if (e.key === "ArrowLeft") setSideW((w) => Math.min(SIDE_MAX, w + 24)); if (e.key === "ArrowRight") setSideW((w) => Math.max(SIDE_MIN, w - 24)); }}
+              className="group absolute inset-y-0 -left-1.5 z-10 w-3 cursor-col-resize">
+              <span className="absolute inset-y-0 left-1/2 w-px bg-tide/0 transition group-hover:bg-tide/60 group-focus-visible:bg-tide" />
+            </div>
+          )}
+          {wide && !sideOpen ? (
+            <button onClick={() => setCollapsed(false)} aria-label={es?"Abrir panel":"Open panel"} title={es?"Abrir panel":"Open panel"}
+              className="flex h-full w-full flex-col items-center gap-3 pt-5 text-muted transition hover:text-tide">
+              <span className="grid size-9 place-items-center rounded-full border border-tide/20 text-lg">‹</span>
+              <span className="text-xs font-semibold [writing-mode:vertical-rl]">{t.tabs.next}</span>
+            </button>
+          ) : (
             <CasePanel
               s={current} events={events} tasks={tasks} running={running} lang={lang} outbox={outbox} sample={sample} mode={mode}
               pile={pile} queued={queued} onDropPapers={dropPapers} approving={approving} approveError={approveError} onResolve={resolve}
               onApprove={approve} householdName={household?.name ?? ""} onUpload={(files) => followUp(files)} onType={(d) => followUp([], [d])} uploading={uploading}
+              onCollapse={wide ? () => setCollapsed(true) : undefined}
             />
-        </main>
+          )}
+        </aside>
       )}
     </div>
   );
